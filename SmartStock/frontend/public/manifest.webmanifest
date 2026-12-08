@@ -1,0 +1,16 @@
+{
+  "name": "SmartStock",
+  "short_name": "SmartStock",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090E0C",
+  "theme_color": "#090E0C",
+  "icons": [
+    {
+      "src": "/icons/stock.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
