@@ -11,6 +11,7 @@ import { ZodError } from "zod";
 
 import { routes } from "./routes.js";
 import { aiRoutes } from "./ai.js";
+import { startPushScheduler } from "./pushScheduler.js";
 
 // =============================================
 // ENVIRONMENT VALIDATION
@@ -32,7 +33,6 @@ if (
 // =============================================
 
 const db = new PrismaClient();
-
 const app = express();
 
 const PORT = Number(
@@ -74,12 +74,10 @@ app.use(
         limit: 30,
 
         standardHeaders: true,
-
         legacyHeaders: false,
 
         message: {
-            error:
-                "Too many authentication requests"
+            error: "Too many authentication requests"
         }
     })
 );
@@ -92,9 +90,7 @@ app.get(
     "/api/health",
 
     async (req, res, next) => {
-
         try {
-
             await db.$queryRaw`SELECT 1`;
 
             res.json({
@@ -102,7 +98,6 @@ app.get(
             });
 
         } catch (error) {
-
             next(error);
         }
     }
@@ -118,7 +113,7 @@ app.use(
 );
 
 // =============================================
-// EXISTING SMARTSTOCK BUSINESS ROUTES
+// SMARTSTOCK BUSINESS ROUTES
 // =============================================
 
 app.use(
@@ -131,11 +126,9 @@ app.use(
 // =============================================
 
 app.use((req, res) => {
-
     res.status(404).json({
         error: "Route not found"
     });
-
 });
 
 // =============================================
@@ -145,18 +138,14 @@ app.use((req, res) => {
 app.use((error, req, res, next) => {
 
     if (res.headersSent) {
-
         return next(error);
     }
 
     // Input validation errors.
 
     if (error instanceof ZodError) {
-
         return res.status(400).json({
-
             error: "Invalid input",
-
             issues: error.issues
         });
     }
@@ -164,7 +153,6 @@ app.use((error, req, res, next) => {
     // Duplicate database records.
 
     if (error.code === "P2002") {
-
         return res.status(409).json({
             error: "Duplicate record"
         });
@@ -173,7 +161,6 @@ app.use((error, req, res, next) => {
     // Database transaction conflict.
 
     if (error.code === "P2034") {
-
         return res.status(409).json({
             error:
                 "Concurrent update detected. Please retry."
@@ -181,7 +168,9 @@ app.use((error, req, res, next) => {
     }
 
     const status = Number(
-        error.status || error.statusCode || 500
+        error.status ||
+        error.statusCode ||
+        500
     );
 
     if (
@@ -189,9 +178,7 @@ app.use((error, req, res, next) => {
         status >= 400 &&
         status < 500
     ) {
-
         return res.status(status).json({
-
             error:
                 error.message ||
                 "Request failed"
@@ -201,21 +188,16 @@ app.use((error, req, res, next) => {
     // AI and temporary service errors.
 
     if ([502, 503, 504].includes(status)) {
-
         const messages = {
-
             502: "Unable to complete service request",
 
             503: "Service temporarily unavailable",
 
             504: "Service request timed out"
-
         };
 
         return res.status(status).json({
-
             error: messages[status]
-
         });
     }
 
@@ -223,13 +205,14 @@ app.use((error, req, res, next) => {
 
     console.error(
         "SmartStock server error:",
-        error.code || error.name || "UnknownError"
+        error.code ||
+        error.name ||
+        "UnknownError"
     );
 
     return res.status(500).json({
         error: "Internal server error"
     });
-
 });
 
 // =============================================
@@ -243,11 +226,16 @@ console.log(
 );
 
 // =============================================
+// AUTOMATIC NOTIFICATION SCHEDULER
+// =============================================
+
+let pushScheduler = null;
+
+// =============================================
 // START SMARTSTOCK SERVER
 // =============================================
 
 const server = app.listen(PORT, () => {
-
     console.log(
         "======================================"
     );
@@ -264,10 +252,11 @@ const server = app.listen(PORT, () => {
         "AI intelligence routes connected"
     );
 
+    pushScheduler = startPushScheduler(db);
+
     console.log(
         "======================================"
     );
-
 });
 
 // =============================================
@@ -277,7 +266,6 @@ const server = app.listen(PORT, () => {
 let shuttingDown = false;
 
 function shutdown(signal) {
-
     if (shuttingDown) return;
 
     shuttingDown = true;
@@ -286,27 +274,30 @@ function shutdown(signal) {
         `Received ${signal}. Closing server...`
     );
 
-    server.close(async () => {
+    const timeout = setTimeout(() => {
+        process.exit(1);
+    }, 15000);
 
+    timeout.unref();
+
+    const schedulerStop =
+        pushScheduler?.stop() ||
+        Promise.resolve();
+
+    server.close(async () => {
         try {
+            await schedulerStop;
 
             await db.$disconnect();
+
+            clearTimeout(timeout);
 
             process.exit(0);
 
         } catch {
-
             process.exit(1);
         }
     });
-
-    const timeout = setTimeout(() => {
-
-        process.exit(1);
-
-    }, 10000);
-
-    timeout.unref();
 }
 
 process.on(
