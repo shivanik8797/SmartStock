@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================
+// USER MODEL
+// =============================================
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String
+  password  String
+  shops     Shop[]
+  createdAt DateTime @default(now())
+}
+
+// =============================================
+// SHOP MODEL
+// =============================================
+
+model Shop {
+  id                String             @id @default(uuid())
+  ownerId           String
+  owner             User               @relation(fields: [ownerId], references: [id])
+  name              String
+  type              String
+  products          Product[]
+  sales             Sale[]
+  movements         Movement[]
+  records           Record[]
+  pushSubscriptions PushSubscription[]
+  createdAt         DateTime           @default(now())
+}
+
+// =============================================
+// PRODUCT MODEL
+// =============================================
+
+model Product {
+  id         String    @id @default(uuid())
+  shopId     String
+  shop       Shop      @relation(fields: [shopId], references: [id])
+  name       String
+  sku        String
+  barcode    String?
+  category   String    @default("")
+  quantity   Int       @default(0)
+  reorder    Int       @default(5)
+  price      Int
+  cost       Int
+  taxBps     Int       @default(0)
+  expiry     DateTime?
+  attributes Json      @default("{}")
+  active     Boolean   @default(true)
+
+  @@unique([shopId, sku])
+  @@unique([shopId, barcode])
+}
+
+// =============================================
+// SALES AND INVOICE MODEL
+// =============================================
+
+model Sale {
+  id         String   @id @default(uuid())
+  shopId     String
+  shop       Shop     @relation(fields: [shopId], references: [id])
+  requestId  String
+  lines      Json
+  total      Int
+  cost       Int
+  paid       Int
+  method     String
+  customerId String?
+  createdAt  DateTime @default(now())
+
+  @@unique([shopId, requestId])
+  @@index([shopId, createdAt])
+}
+
+// =============================================
+// STOCK MOVEMENT MODEL
+// =============================================
+
+model Movement {
+  id        String   @id @default(uuid())
+  shopId    String
+  shop      Shop     @relation(fields: [shopId], references: [id])
+  productId String
+  delta     Int
+  reason    String
+  reference String?
+  createdAt DateTime @default(now())
+
+  @@index([shopId, productId])
+}
+
+// =============================================
+// BUSINESS RECORD MODEL
+// =============================================
+
+model Record {
+  id        String    @id @default(uuid())
+  shopId    String
+  shop      Shop      @relation(fields: [shopId], references: [id])
+  kind      String
+  name      String
+  details   Json      @default("{}")
+  amount    Int       @default(0)
+  dueAt     DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([shopId, kind])
+}
+
+// =============================================
+// WEB PUSH SUBSCRIPTION MODEL
+// =============================================
+
+model PushSubscription {
+  id     String @id @default(uuid())
+  shopId String
+  shop   Shop   @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  endpoint String @unique
+  p256dh   String
+  auth     String
+
+  enabled        Boolean   @default(true)
+  lastAlertIds   Json      @default("[]")
+  lastSentAt     DateTime?
+  expirationTime DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([shopId, enabled])
+}

@@ -1,0 +1,9 @@
+# SmartStock backend
+
+Node 22, PostgreSQL, Express 5, Prisma 6. No seed or demo records.
+
+Copy `.env.example` to `.env`, configure a real PostgreSQL database and generate a random secret (`node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`). Run `npm install`, `npm run db:generate`, `npm run db:migrate -- --name init`, then `npm run dev`.
+
+Base URL: http://localhost:5000/api. Health: GET /health. POST /auth/register {name,email,password}; POST /auth/login {email,password}. Both return token and user. Send Authorization: Bearer TOKEN for protected routes. GET/POST /shops (POST name,type). All remaining routes are under /shops/:shopId: GET/POST /products, PATCH/DELETE /products/:id, POST /stock/adjust, POST /purchases, GET /movements, GET/POST /sales, GET/POST /records/:kind (purchase read-only), GET /alerts, GET /dashboard. See Zod schemas in routes.js for exact bodies. Money is integer paise; taxBps is basis points; stock is integer units. Checkout requires a client-generated UUID requestId, items, paid, method and optional customerId. Reuse the same requestId only for the same sale. UPI is manually recorded, not verified. Product price is tax-exclusive. Opening stock defaults to zero. Owner-only shop authorization. Dashboard totals are all-time and revenue includes tax; not net profit.
+
+This is a core backend implementation, not a complete production system. Missing: staff roles, fractional stock, batch/serial tracking, cost layers, linked returns, later payment collection, transfers, full GST invoice compliance, push, offline synchronization, password recovery, AI service integration, record editing, pagination beyond capped sales/movements and comprehensive tests. Existing local-only frontend must be wired to these endpoints; no automatic migration of local data. Never use real shop records before integration and database tests pass.
