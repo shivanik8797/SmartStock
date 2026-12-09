@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
     Page,
@@ -88,6 +88,13 @@ function errorMessage(error) {
         "Something went wrong. Please try again.";
 }
 
+function validRefundAmount(value) {
+    return (
+        Number.isSafeInteger(value) &&
+        value >= 0
+    );
+}
+
 function readPending(key) {
     try {
         const saved = sessionStorage.getItem(key);
@@ -106,7 +113,6 @@ function readPending(key) {
 // =============================================
 
 function ReturnSummary({ history, sales }) {
-
     const refunds = history.reduce(
         (sum, item) => sum + Number(item.amount ?? 0),
         0
@@ -124,7 +130,6 @@ function ReturnSummary({ history, sales }) {
 
     const restoredUnits = history.reduce(
         (sum, item) => {
-
             if (!item.details?.restock) {
                 return sum;
             }
@@ -141,7 +146,6 @@ function ReturnSummary({ history, sales }) {
 
     return (
         <div style={grid}>
-
             <Card title="Recorded Refunds">
                 <h2 style={{ color: "#EF4444" }}>
                     {formatMoney(refunds)}
@@ -170,7 +174,6 @@ function ReturnSummary({ history, sales }) {
                 <h2>{sales.length}</h2>
                 <small>Loaded invoice history</small>
             </Card>
-
         </div>
     );
 }
@@ -185,11 +188,9 @@ function InvoiceSelector({
     onSelect,
     disabled
 }) {
-
     const [search, setSearch] = useState("");
 
     const filtered = sales.filter(sale => {
-
         const searchable = [
             sale.id,
             sale.method,
@@ -206,7 +207,6 @@ function InvoiceSelector({
 
     return (
         <Card title="Select Original Invoice">
-
             <input
                 type="search"
                 placeholder="Search invoice or product..."
@@ -226,13 +226,9 @@ function InvoiceSelector({
                     overflowY: "auto"
                 }}
             >
-
                 {!filtered.length ? (
-
                     <Empty text="No matching sales invoices found." />
-
                 ) : filtered.map(sale => {
-
                     const fullyPaid =
                         sale.paid === sale.total;
 
@@ -260,9 +256,7 @@ function InvoiceSelector({
                                 cursor: "pointer"
                             }}
                         >
-
                             <div style={rowStyle}>
-
                                 <strong>
                                     #{sale.id.slice(0, 8)}
                                 </strong>
@@ -270,7 +264,6 @@ function InvoiceSelector({
                                 <strong>
                                     {formatMoney(sale.total)}
                                 </strong>
-
                             </div>
 
                             <p style={{ opacity: 0.7 }}>
@@ -278,7 +271,6 @@ function InvoiceSelector({
                             </p>
 
                             <div style={rowStyle}>
-
                                 <small>
                                     {(sale.lines ?? []).length}
                                     {" "}line items
@@ -295,15 +287,11 @@ function InvoiceSelector({
                                         ? "Fully paid"
                                         : "Outstanding balance"}
                                 </small>
-
                             </div>
-
                         </button>
                     );
                 })}
-
             </div>
-
         </Card>
     );
 }
@@ -313,11 +301,9 @@ function InvoiceSelector({
 // =============================================
 
 function ReturnHistory({ history }) {
-
     const [search, setSearch] = useState("");
 
     const filtered = history.filter(item => {
-
         const searchable = [
             item.id,
             item.name,
@@ -336,7 +322,6 @@ function ReturnHistory({ history }) {
 
     return (
         <Card title="Return & Refund History">
-
             <input
                 type="search"
                 placeholder="Search refund history..."
@@ -353,20 +338,14 @@ function ReturnHistory({ history }) {
                     marginTop: "16px"
                 }}
             >
-
                 {!filtered.length ? (
-
                     <Empty text="No matching return records." />
-
                 ) : filtered.map(item => (
-
                     <article
                         key={item.id}
                         style={panelStyle}
                     >
-
                         <div style={rowStyle}>
-
                             <div>
                                 <strong>
                                     Refund #{item.id.slice(0, 8)}
@@ -382,13 +361,12 @@ function ReturnHistory({ history }) {
                             >
                                 −{formatMoney(item.amount)}
                             </strong>
-
                         </div>
 
                         <div style={grid}>
-
                             <div>
                                 <small>Original invoice</small>
+
                                 <p>
                                     {item.details?.saleId
                                         ?.slice(0, 8) ?? "—"}
@@ -397,6 +375,7 @@ function ReturnHistory({ history }) {
 
                             <div>
                                 <small>Refund method</small>
+
                                 <p>
                                     {String(
                                         item.details?.method ?? "—"
@@ -406,6 +385,7 @@ function ReturnHistory({ history }) {
 
                             <div>
                                 <small>Inventory status</small>
+
                                 <p
                                     style={{
                                         color: item.details?.restock
@@ -418,7 +398,6 @@ function ReturnHistory({ history }) {
                                         : "Not restocked"}
                                 </p>
                             </div>
-
                         </div>
 
                         <p>
@@ -427,15 +406,12 @@ function ReturnHistory({ history }) {
                         </p>
 
                         <div style={stack}>
-
                             {(item.details?.lines ?? []).map(
                                 (line, index) => (
-
                                     <div
                                         key={index}
                                         style={rowStyle}
                                     >
-
                                         <span>
                                             {line.name}
                                             {" × "}
@@ -447,18 +423,13 @@ function ReturnHistory({ history }) {
                                                 line.refundAmount
                                             )}
                                         </strong>
-
                                     </div>
                                 )
                             )}
-
                         </div>
-
                     </article>
                 ))}
-
             </div>
-
         </Card>
     );
 }
@@ -468,11 +439,12 @@ function ReturnHistory({ history }) {
 // =============================================
 
 function ReturnsWorkspace({ shopId, userId }) {
-
     const base = `/shops/${shopId}`;
 
     const pendingKey =
         `smartstock.refund.pending.${userId}.${shopId}`;
+
+    const submissionLock = useRef(false);
 
     const [sales, setSales] = useState([]);
     const [history, setHistory] = useState([]);
@@ -536,19 +508,15 @@ function ReturnsWorkspace({ shopId, userId }) {
     // =========================================
 
     useEffect(() => {
-
         let cancelled = false;
 
         async function loadData() {
-
             setLoading(true);
             setError("");
 
             try {
-
                 const [salesData, returnsData] =
                     await Promise.all([
-
                         apiClient.get(
                             `${base}/sales`
                         ),
@@ -573,13 +541,11 @@ function ReturnsWorkspace({ shopId, userId }) {
                 );
 
             } catch (err) {
-
                 if (!cancelled) {
                     setError(errorMessage(err));
                 }
 
             } finally {
-
                 if (!cancelled) {
                     setLoading(false);
                 }
@@ -599,7 +565,6 @@ function ReturnsWorkspace({ shopId, userId }) {
     // =========================================
 
     useEffect(() => {
-
         let cancelled = false;
 
         setInvoice(null);
@@ -609,17 +574,14 @@ function ReturnsWorkspace({ shopId, userId }) {
         setPaymentConfirmed(false);
 
         if (!selectedSale) {
-
             setInvoiceLoading(false);
             return;
         }
 
         async function loadInvoice() {
-
             setInvoiceLoading(true);
 
             try {
-
                 const result = await apiClient.get(
                     `${base}/sales/${selectedSale}/returnable`
                 );
@@ -629,7 +591,6 @@ function ReturnsWorkspace({ shopId, userId }) {
                 }
 
             } catch (err) {
-
                 if (!cancelled) {
                     setInvoiceError(
                         errorMessage(err)
@@ -637,7 +598,6 @@ function ReturnsWorkspace({ shopId, userId }) {
                 }
 
             } finally {
-
                 if (!cancelled) {
                     setInvoiceLoading(false);
                 }
@@ -678,15 +638,20 @@ function ReturnsWorkspace({ shopId, userId }) {
                 a.lineIndex - b.lineIndex
         );
 
-    function invalidatePreview() {
+    const legacyPending = Boolean(
+        pending &&
+        !validRefundAmount(
+            pending.payload?.expectedRefundAmount
+        )
+    );
 
+    function invalidatePreview() {
         setPreview(null);
         setPaymentConfirmed(false);
         setFormError("");
     }
 
     function selectInvoice(saleId) {
-
         if (locked) return;
 
         setInvoice(null);
@@ -695,11 +660,11 @@ function ReturnsWorkspace({ shopId, userId }) {
         setRestock(false);
         setMethod("cash");
         setSuccess("");
+
         invalidatePreview();
     }
 
     function updateQuantity(line, value) {
-
         const number = Math.floor(
             Number(value) || 0
         );
@@ -718,13 +683,11 @@ function ReturnsWorkspace({ shopId, userId }) {
     }
 
     function selectAll() {
-
         if (!invoice || locked) return;
 
         const values = {};
 
         for (const line of invoice.lines ?? []) {
-
             values[line.lineIndex] =
                 line.returnableQuantity;
         }
@@ -734,13 +697,11 @@ function ReturnsWorkspace({ shopId, userId }) {
     }
 
     function clearSelection() {
-
         setQuantities({});
         invalidatePreview();
     }
 
     function refresh() {
-
         if (busy) return;
 
         setRefreshKey(value => value + 1);
@@ -751,11 +712,9 @@ function ReturnsWorkspace({ shopId, userId }) {
     // =========================================
 
     async function calculatePreview() {
-
         if (locked || !selectedSale) return;
 
         if (!selectedItems.length) {
-
             setFormError(
                 "Select at least one item to return."
             );
@@ -770,7 +729,6 @@ function ReturnsWorkspace({ shopId, userId }) {
         setPaymentConfirmed(false);
 
         try {
-
             const result = await apiClient.post(
                 `${base}/sales/${selectedSale}/return-preview`,
                 {
@@ -781,10 +739,10 @@ function ReturnsWorkspace({ shopId, userId }) {
             if (
                 !result ||
                 result.saleId !== selectedSale ||
-                !Number.isSafeInteger(result.refundAmount) ||
-                result.refundAmount < 0
+                !validRefundAmount(
+                    result.refundAmount
+                )
             ) {
-
                 throw new Error(
                     "Unexpected refund preview response."
                 );
@@ -793,13 +751,11 @@ function ReturnsWorkspace({ shopId, userId }) {
             setPreview(result);
 
         } catch (err) {
-
             setFormError(
                 errorMessage(err)
             );
 
         } finally {
-
             setPreviewLoading(false);
         }
     }
@@ -809,15 +765,29 @@ function ReturnsWorkspace({ shopId, userId }) {
     // =========================================
 
     async function executeRefund(attempt) {
+        if (submissionLock.current) return;
 
-        if (submitting) return;
+        if (
+            !validRefundAmount(
+                attempt.payload?.expectedRefundAmount
+            )
+        ) {
+            setFormError(
+                "This earlier request has no confirmed amount. " +
+                "Verify its history and reconcile the payment " +
+                "before taking further action."
+            );
+
+            return;
+        }
+
+        submissionLock.current = true;
 
         setSubmitting(true);
         setFormError("");
         setSuccess("");
 
         try {
-
             const result = await apiClient.post(
                 `${base}/sales/${attempt.saleId}/returns`,
                 attempt.payload
@@ -825,11 +795,28 @@ function ReturnsWorkspace({ shopId, userId }) {
 
             if (
                 !result?.success ||
-                result.refund?.id !== attempt.payload.requestId
+                result.refund?.id !==
+                    attempt.payload.requestId ||
+                result.refund?.details?.saleId !==
+                    attempt.saleId
             ) {
-
                 throw new Error(
                     "Refund result could not be verified."
+                );
+            }
+
+            // =====================================
+            // CONFIRMED AMOUNT VERIFICATION
+            // =====================================
+
+            if (
+                result.refund.amount !==
+                attempt.payload.expectedRefundAmount
+            ) {
+                throw new Error(
+                    "Recorded refund amount differs from " +
+                    "the confirmed amount. Manual reconciliation " +
+                    "is required."
                 );
             }
 
@@ -859,16 +846,19 @@ function ReturnsWorkspace({ shopId, userId }) {
             );
 
         } catch (err) {
+            // Never issue a second payment after
+            // an uncertain server response.
 
             setFormError(
                 `${errorMessage(err)} ` +
                 "The request is retained. " +
                 "Do not issue another payment. " +
-                "Retry the same request or verify its history."
+                "Retry the same request or verify its history. " +
+                "If a conflict persists, reconcile the payment manually."
             );
 
         } finally {
-
+            submissionLock.current = false;
             setSubmitting(false);
         }
     }
@@ -878,11 +868,30 @@ function ReturnsWorkspace({ shopId, userId }) {
     // =========================================
 
     async function submitRefund() {
+        if (
+            locked ||
+            submissionLock.current
+        ) {
+            return;
+        }
 
-        if (locked) return;
+        // Recover any stored attempt before allowing
+        // a new refund request.
+
+        const storedAttempt =
+            readPending(pendingKey);
+
+        if (storedAttempt) {
+            setPending(storedAttempt);
+
+            setFormError(
+                "An earlier request requires verification first."
+            );
+
+            return;
+        }
 
         if (!preview || !invoice?.eligible) {
-
             setFormError(
                 "Calculate a valid refund preview first."
             );
@@ -890,8 +899,20 @@ function ReturnsWorkspace({ shopId, userId }) {
             return;
         }
 
-        if (reason.trim().length < 3) {
+        if (
+            preview.saleId !== selectedSale ||
+            !validRefundAmount(
+                preview.refundAmount
+            )
+        ) {
+            setFormError(
+                "Refund preview is invalid. Calculate it again."
+            );
 
+            return;
+        }
+
+        if (reason.trim().length < 3) {
             setFormError(
                 "Enter a valid return reason."
             );
@@ -900,7 +921,6 @@ function ReturnsWorkspace({ shopId, userId }) {
         }
 
         if (!paymentConfirmed) {
-
             setFormError(
                 "Confirm the manual refund payment first."
             );
@@ -909,12 +929,16 @@ function ReturnsWorkspace({ shopId, userId }) {
         }
 
         const attempt = {
-
             saleId: selectedSale,
 
             payload: {
-
                 requestId: crypto.randomUUID(),
+
+                // Exact amount confirmed by the user.
+                // Monetary values are stored in paise.
+
+                expectedRefundAmount:
+                    preview.refundAmount,
 
                 items: selectedItems,
 
@@ -927,7 +951,6 @@ function ReturnsWorkspace({ shopId, userId }) {
         };
 
         try {
-
             // Persist before sending the request.
             // Retries must reuse the same request ID.
 
@@ -937,7 +960,6 @@ function ReturnsWorkspace({ shopId, userId }) {
             );
 
         } catch {
-
             setFormError(
                 "Unable to retain the request safely. " +
                 "Refund was not submitted."
@@ -956,23 +978,49 @@ function ReturnsWorkspace({ shopId, userId }) {
     // =========================================
 
     function verifyPendingHistory() {
-
-        if (!pending) return;
+        if (
+            !pending ||
+            submissionLock.current
+        ) {
+            return;
+        }
 
         const existing = history.find(
             item =>
                 item.id ===
-                pending.payload.requestId &&
+                    pending.payload.requestId &&
                 item.details?.saleId ===
-                pending.saleId
+                    pending.saleId
         );
 
         if (!existing) {
-
             setFormError(
                 "The request was not found in the loaded history. " +
                 "This does not prove that it failed. " +
                 "Refresh or retry using the same request."
+            );
+
+            return;
+        }
+
+        const expectedAmount =
+            pending.payload.expectedRefundAmount;
+
+        if (!validRefundAmount(expectedAmount)) {
+            setFormError(
+                "An earlier refund record was found for " +
+                formatMoney(existing.amount) +
+                ". Its confirmed amount was not retained. " +
+                "Reconcile the payment manually before clearing it."
+            );
+
+            return;
+        }
+
+        if (existing.amount !== expectedAmount) {
+            setFormError(
+                "Refund history amount differs from the " +
+                "confirmed amount. Reconcile the payment manually."
             );
 
             return;
@@ -1018,12 +1066,12 @@ function ReturnsWorkspace({ shopId, userId }) {
                 </button>
             }
         >
-
             <div style={stack}>
+
+                {/* DATA LOADING ERROR */}
 
                 {error && (
                     <Card title="Unable to load data">
-
                         <p style={{ color: "#EF4444" }}>
                             {error}
                         </p>
@@ -1036,9 +1084,10 @@ function ReturnsWorkspace({ shopId, userId }) {
                         >
                             Try again
                         </button>
-
                     </Card>
                 )}
+
+                {/* SUCCESS MESSAGE */}
 
                 {success && (
                     <div
@@ -1053,6 +1102,8 @@ function ReturnsWorkspace({ shopId, userId }) {
                         {success}
                     </div>
                 )}
+
+                {/* FORM ERROR */}
 
                 {formError && (
                     <div
@@ -1069,7 +1120,6 @@ function ReturnsWorkspace({ shopId, userId }) {
                 {/* PENDING REQUEST RECOVERY */}
 
                 {pending && (
-
                     <Card title="Pending Refund Request">
 
                         <p style={{ color: "#F59E0B" }}>
@@ -1083,11 +1133,31 @@ function ReturnsWorkspace({ shopId, userId }) {
                             {pending.payload.requestId}
                         </p>
 
-                        <div style={rowStyle}>
+                        {!legacyPending ? (
+                            <p>
+                                Confirmed amount:{" "}
+                                <strong>
+                                    {formatMoney(
+                                        pending.payload.expectedRefundAmount
+                                    )}
+                                </strong>
+                            </p>
+                        ) : (
+                            <p style={{ color: "#F59E0B" }}>
+                                This request was created before
+                                confirmed amount protection was
+                                introduced. Manual reconciliation
+                                is required.
+                            </p>
+                        )}
 
+                        <div style={rowStyle}>
                             <button
                                 type="button"
-                                disabled={busy}
+                                disabled={
+                                    busy ||
+                                    legacyPending
+                                }
                                 onClick={() =>
                                     executeRefund(pending)
                                 }
@@ -1108,28 +1178,27 @@ function ReturnsWorkspace({ shopId, userId }) {
                             >
                                 Verify in History
                             </button>
-
                         </div>
-
                     </Card>
                 )}
 
-                {loading ? (
+                {/* MAIN WORKSPACE */}
 
+                {loading ? (
                     <Card title="Loading returns">
                         <p>Fetching business records...</p>
                     </Card>
 
                 ) : !error && (
-
                     <>
-
                         <ReturnSummary
                             history={history}
                             sales={sales}
                         />
 
                         <div style={grid}>
+
+                            {/* ORIGINAL INVOICE */}
 
                             <InvoiceSelector
                                 sales={sales}
@@ -1138,18 +1207,17 @@ function ReturnsWorkspace({ shopId, userId }) {
                                 disabled={locked}
                             />
 
+                            {/* CREATE RETURN */}
+
                             <Card title="Create Return">
 
                                 {!selectedSale ? (
-
                                     <Empty text="Select an invoice to begin a product return." />
 
                                 ) : invoiceLoading ? (
-
                                     <p>Loading invoice...</p>
 
                                 ) : invoiceError ? (
-
                                     <p
                                         style={{
                                             color: "#EF4444"
@@ -1159,13 +1227,12 @@ function ReturnsWorkspace({ shopId, userId }) {
                                     </p>
 
                                 ) : invoice && (
-
                                     <div style={stack}>
 
+                                        {/* INVOICE TOTALS */}
+
                                         <div style={panelStyle}>
-
                                             <div style={rowStyle}>
-
                                                 <span>
                                                     Original total
                                                 </span>
@@ -1175,11 +1242,9 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                         invoice.total
                                                     )}
                                                 </strong>
-
                                             </div>
 
                                             <div style={rowStyle}>
-
                                                 <span>
                                                     Already refunded
                                                 </span>
@@ -1189,11 +1254,9 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                         invoice.alreadyRefunded
                                                     )}
                                                 </strong>
-
                                             </div>
 
                                             <div style={rowStyle}>
-
                                                 <span>
                                                     Refundable balance
                                                 </span>
@@ -1207,13 +1270,12 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                         invoice.refundableBalance
                                                     )}
                                                 </strong>
-
                                             </div>
-
                                         </div>
 
-                                        {!invoice.fullyPaid ? (
+                                        {/* ELIGIBILITY CHECK */}
 
+                                        {!invoice.fullyPaid ? (
                                             <p
                                                 style={{
                                                     color: "#F59E0B"
@@ -1227,21 +1289,18 @@ function ReturnsWorkspace({ shopId, userId }) {
                                             </p>
 
                                         ) : !invoice.eligible ? (
-
                                             <Empty text="No returnable items remain on this invoice." />
 
                                         ) : (
-
                                             <>
+                                                {/* RETURN ITEMS */}
 
                                                 <div style={rowStyle}>
-
                                                     <strong>
                                                         Return Items
                                                     </strong>
 
                                                     <div style={rowStyle}>
-
                                                         <button
                                                             type="button"
                                                             onClick={selectAll}
@@ -1258,21 +1317,16 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                         >
                                                             Clear
                                                         </button>
-
                                                     </div>
-
                                                 </div>
 
                                                 {(invoice.lines ?? []).map(
                                                     line => (
-
                                                         <div
                                                             key={line.lineIndex}
                                                             style={panelStyle}
                                                         >
-
                                                             <div style={rowStyle}>
-
                                                                 <strong>
                                                                     {line.name}
                                                                 </strong>
@@ -1282,7 +1336,6 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                                         line.originalAmount
                                                                     )}
                                                                 </strong>
-
                                                             </div>
 
                                                             <p
@@ -1299,7 +1352,6 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                             </p>
 
                                                             <label>
-
                                                                 Return quantity
 
                                                                 <input
@@ -1329,9 +1381,7 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                                         marginTop: "8px"
                                                                     }}
                                                                 />
-
                                                             </label>
-
                                                         </div>
                                                     )
                                                 )}
@@ -1339,7 +1389,6 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                 {/* REFUND REASON */}
 
                                                 <label>
-
                                                     Return reason
 
                                                     <textarea
@@ -1349,7 +1398,6 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                         value={reason}
                                                         disabled={locked}
                                                         onChange={event => {
-
                                                             setReason(
                                                                 event.target.value
                                                             );
@@ -1364,20 +1412,17 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                             resize: "vertical"
                                                         }}
                                                     />
-
                                                 </label>
 
                                                 {/* REFUND METHOD */}
 
                                                 <label>
-
                                                     Refund method
 
                                                     <select
                                                         value={method}
                                                         disabled={locked}
                                                         onChange={event => {
-
                                                             setMethod(
                                                                 event.target.value
                                                             );
@@ -1391,7 +1436,6 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                             marginTop: "8px"
                                                         }}
                                                     >
-
                                                         <option value="cash">
                                                             Cash
                                                         </option>
@@ -1399,9 +1443,7 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                         <option value="upi">
                                                             UPI
                                                         </option>
-
                                                     </select>
-
                                                 </label>
 
                                                 {/* STOCK RESTORATION */}
@@ -1414,13 +1456,11 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                         gap: "12px"
                                                     }}
                                                 >
-
                                                     <input
                                                         type="checkbox"
                                                         checked={restock}
                                                         disabled={locked}
                                                         onChange={event => {
-
                                                             setRestock(
                                                                 event.target.checked
                                                             );
@@ -1432,7 +1472,6 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                     />
 
                                                     <div>
-
                                                         <strong>
                                                             Restore to inventory
                                                         </strong>
@@ -1446,9 +1485,7 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                             selected items can
                                                             safely be resold.
                                                         </p>
-
                                                     </div>
-
                                                 </label>
 
                                                 {/* PREVIEW ACTION */}
@@ -1471,17 +1508,14 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                                 : 1
                                                     }}
                                                 >
-
                                                     {previewLoading
                                                         ? "Calculating..."
                                                         : "Calculate Refund"}
-
                                                 </button>
 
                                                 {/* REFUND PREVIEW */}
 
                                                 {preview && (
-
                                                     <div
                                                         style={{
                                                             ...panelStyle,
@@ -1490,21 +1524,18 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                                 "rgba(16,185,129,0.06)"
                                                         }}
                                                     >
-
                                                         <h3>
                                                             Refund Summary
                                                         </h3>
 
                                                         {(preview.lines ?? []).map(
                                                             line => (
-
                                                                 <div
                                                                     key={
                                                                         line.lineIndex
                                                                     }
                                                                     style={rowStyle}
                                                                 >
-
                                                                     <span>
                                                                         {line.name}
                                                                         {" × "}
@@ -1516,7 +1547,6 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                                             line.refundAmount
                                                                         )}
                                                                     </strong>
-
                                                                 </div>
                                                             )
                                                         )}
@@ -1524,7 +1554,7 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                         <hr />
 
                                                         <small>
-                                                            Total estimated refund
+                                                            Total refund amount
                                                         </small>
 
                                                         <h1
@@ -1549,6 +1579,33 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                                 : "Do not restore"}
                                                         </p>
 
+                                                        {/* AMOUNT PROTECTION */}
+
+                                                        <div
+                                                            style={{
+                                                                ...panelStyle,
+                                                                color: "#10B981",
+                                                                background:
+                                                                    "rgba(16,185,129,0.08)",
+                                                                fontSize: "13px"
+                                                            }}
+                                                        >
+                                                            <strong>
+                                                                Refund amount verification
+                                                            </strong>
+
+                                                            <p>
+                                                                The server must verify
+                                                                the exact confirmed
+                                                                refund amount before
+                                                                recording the return.
+                                                                Changed amounts will
+                                                                be rejected.
+                                                            </p>
+                                                        </div>
+
+                                                        {/* PAYMENT DISCLAIMER */}
+
                                                         <p
                                                             style={{
                                                                 color: "#F59E0B",
@@ -1556,13 +1613,18 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                             }}
                                                         >
                                                             SmartStock records
-                                                            the refund. It does
-                                                            not transfer money
-                                                            through UPI or a
-                                                            payment gateway.
-                                                            The server recalculates
-                                                            the final amount.
+                                                            refunds but does not
+                                                            transfer money through
+                                                            UPI or a payment gateway.
+                                                            The preview does not
+                                                            reserve the refund amount.
+                                                            If recording fails after
+                                                            manual payment, reconcile
+                                                            the payment before
+                                                            taking further action.
                                                         </p>
+
+                                                        {/* MANUAL PAYMENT CONFIRMATION */}
 
                                                         <label
                                                             style={{
@@ -1572,7 +1634,6 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                                 margin: "16px 0"
                                                             }}
                                                         >
-
                                                             <input
                                                                 type="checkbox"
                                                                 checked={
@@ -1587,16 +1648,23 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                             />
 
                                                             <span>
-                                                                I confirm the
-                                                                manual refund
-                                                                amount has been
-                                                                settled, or no
-                                                                payment is due
-                                                                for a zero-value
-                                                                refund.
-                                                            </span>
+                                                                I confirm that the
+                                                                exact manual refund
+                                                                amount of{" "}
 
+                                                                <strong>
+                                                                    {formatMoney(
+                                                                        preview.refundAmount
+                                                                    )}
+                                                                </strong>
+
+                                                                {" "}has been settled,
+                                                                or no payment is due
+                                                                for a zero-value refund.
+                                                            </span>
                                                         </label>
+
+                                                        {/* FINAL SUBMISSION */}
 
                                                         <button
                                                             type="button"
@@ -1619,33 +1687,25 @@ function ReturnsWorkspace({ shopId, userId }) {
                                                                         : 1
                                                             }}
                                                         >
-
                                                             {submitting
                                                                 ? "Recording Refund..."
                                                                 : "Record Refund"}
-
                                                         </button>
-
                                                     </div>
                                                 )}
-
                                             </>
                                         )}
-
                                     </div>
                                 )}
-
                             </Card>
-
                         </div>
 
-                        <ReturnHistory history={history} />
+                        {/* RETURN HISTORY */}
 
+                        <ReturnHistory history={history} />
                     </>
                 )}
-
             </div>
-
         </Page>
     );
 }
@@ -1655,14 +1715,12 @@ function ReturnsWorkspace({ shopId, userId }) {
 // =============================================
 
 export function Returns() {
-
     const { data } = useStore();
 
     const shopId = data?.shop;
     const userId = data?.user?.id;
 
     if (!shopId || !userId) {
-
         return (
             <Page
                 title="Returns & Refunds"
