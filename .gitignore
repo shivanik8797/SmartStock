@@ -41,3 +41,10 @@ Thumbs.db
 # Temporary files
 *.tmp
 .cache/
+# Backup and temporary files
+*.backup
+*.backup-*
+*.bak
+*.old
+*.tmp
+*.log
