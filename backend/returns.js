@@ -21,6 +21,11 @@ const previewSchema = z.object({
 const refundSchema = previewSchema.extend({
     requestId: id,
 
+    expectedRefundAmount: z.number()
+        .int()
+        .min(0)
+        .max(Number.MAX_SAFE_INTEGER),
+
     reason: z.string().trim().min(3).max(200),
 
     method: z.enum(["cash", "upi"]),
@@ -307,6 +312,16 @@ function calculateRefund(invoice, items) {
         0
     );
 
+    if (
+        !Number.isSafeInteger(refundAmount) ||
+        refundAmount < 0
+    ) {
+        throw fail(
+            409,
+            "Invalid calculated refund amount"
+        );
+    }
+
     if (refundAmount > invoice.refundableBalance) {
         throw fail(
             409,
@@ -337,6 +352,7 @@ function sameRequest(record, saleId, input) {
     const details = record.details ?? {};
 
     if (
+        record.amount !== input.expectedRefundAmount ||
         details.saleId !== saleId ||
         details.reason !== input.reason ||
         details.method !== input.method ||
@@ -423,7 +439,6 @@ async function executeRefund(
                     }
 
                     // Recalculate inside transaction.
-                    // Never trust frontend refund amounts.
 
                     const invoice =
                         await getReturnable(
@@ -437,6 +452,25 @@ async function executeRefund(
                             invoice,
                             input.items
                         );
+
+                    // ==================================
+                    // CONFIRMED REFUND AMOUNT PROTECTION
+                    // ==================================
+
+                    if (
+                        preview.refundAmount !==
+                        input.expectedRefundAmount
+                    ) {
+                        throw fail(
+                            409,
+                            "Refund amount has changed. " +
+                            "Reconcile the payment before continuing."
+                        );
+                    }
+
+                    // ==================================
+                    // CREATE REFUND RECORD
+                    // ==================================
 
                     const refund =
                         await tx.record.create({
@@ -478,7 +512,9 @@ async function executeRefund(
                             }
                         });
 
-                    // Restore only sellable products.
+                    // ==================================
+                    // RESTORE SELLABLE INVENTORY
+                    // ==================================
 
                     if (input.restock) {
 
@@ -538,6 +574,8 @@ async function executeRefund(
 
         } catch (error) {
 
+            // Duplicate request recovery.
+
             if (error.code === "P2002") {
 
                 const existing =
@@ -557,6 +595,8 @@ async function executeRefund(
                     "Refund request conflicts with an existing record"
                 );
             }
+
+            // Concurrent transaction recovery.
 
             if (error.code === "P2034") {
 
